@@ -19,6 +19,8 @@ jobs:
         include:
           - os: windows-latest
             platform: Windows
+          - os: windows-11-arm
+            platform: Windows
           - os: macos-latest
             platform: macOS
     runs-on: ${{ matrix.os }}
@@ -160,8 +162,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $assets = @(Get-ChildItem release-assets -Filter '*.zip' | Select-Object -ExpandProperty FullName)
-          if ($assets.Count -ne 2) {
-            Write-Error "Expected two desktop assets, found $($assets.Count)."
+          if ($assets.Count -ne 3) {
+            Write-Error "Expected three desktop assets, found $($assets.Count)."
             exit 1
           }
           $checksums = Join-Path $PWD 'release-assets/SHA256SUMS.txt'
