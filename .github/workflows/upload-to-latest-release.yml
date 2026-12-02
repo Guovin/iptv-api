@@ -64,6 +64,8 @@ jobs:
         include:
           - os: windows-latest
             platform: Windows
+          - os: windows-11-arm
+            platform: Windows
           - os: macos-latest
             platform: macOS
     runs-on: ${{ matrix.os }}
@@ -163,16 +165,17 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:release_tag
           $assets = @(Get-ChildItem release-assets -Filter '*.zip' | Select-Object -ExpandProperty FullName)
-          if ($assets.Count -ne 2) {
-            Write-Error "Expected two desktop assets, found $($assets.Count)."
+          if ($assets.Count -ne 3) {
+            Write-Error "Expected three desktop assets, found $($assets.Count)."
             exit 1
           }
 
           $assetNames = @($assets | ForEach-Object { Split-Path $_ -Leaf })
           $windowsAsset = @($assetNames | Where-Object { $_ -match '-Windows-X64-' })
+          $windowsArm64Asset = @($assetNames | Where-Object { $_ -match '-Windows-ARM64-' })
           $macosAsset = @($assetNames | Where-Object { $_ -match '-macOS-ARM64-' })
-          if ($windowsAsset.Count -ne 1 -or $macosAsset.Count -ne 1) {
-            Write-Error 'Expected one Windows X64 asset and one macOS ARM64 asset.'
+          if ($windowsAsset.Count -ne 1 -or $windowsArm64Asset.Count -ne 1 -or $macosAsset.Count -ne 1) {
+            Write-Error 'Expected one Windows X64, one Windows ARM64 and one macOS ARM64 asset.'
             exit 1
           }
 
@@ -228,6 +231,7 @@ jobs:
             created_at = (Get-Date).ToUniversalTime().ToString('o')
             assets = [ordered]@{
               'windows-x64' = $windowsAsset[0]
+              'windows-arm64' = $windowsArm64Asset[0]
               'macos-arm64' = $macosAsset[0]
             }
           }
