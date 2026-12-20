@@ -281,6 +281,70 @@ def finish_run(db_path: str, run_id: str | None, status: str, error: str | None 
         return_db_connection(db_path, conn)
 
 
+_RUN_SCOPED_TABLES = ("candidate_history", "candidate_measurements", "output_snapshots")
+
+
+def prune_run_history(db_path: str, keep_runs: int, *, vacuum_ratio: float = 0.25) -> dict[str, int]:
+    """Keep only the newest ``keep_runs`` runs of per-run history.
+
+    Removes older rows from the run-scoped tables, runs that are not kept
+    (including runs interrupted more than a day ago), and candidate pool
+    entries not seen since the oldest kept run. Vacuums the database when at
+    least ``vacuum_ratio`` of its pages are free. ``keep_runs <= 0`` disables
+    pruning.
+    """
+    stats = {"runs": 0, "rows": 0, "pool": 0, "vacuumed": 0}
+    if keep_runs is None or keep_runs <= 0 or not os.path.exists(db_path):
+        return stats
+    ensure_channel_repository(db_path)
+    conn = get_db_connection(db_path)
+    try:
+        kept = [
+            row[0]
+            for row in conn.execute(
+                "SELECT run_id FROM runs ORDER BY started_at DESC LIMIT ?",
+                (int(keep_runs),),
+            )
+        ]
+        if not kept:
+            return stats
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS kept_runs(run_id TEXT PRIMARY KEY)")
+        conn.execute("DELETE FROM kept_runs")
+        conn.executemany("INSERT INTO kept_runs(run_id) VALUES (?)", [(run_id,) for run_id in kept])
+        for table in _RUN_SCOPED_TABLES:
+            cursor = conn.execute(
+                f"DELETE FROM {table} WHERE run_id NOT IN (SELECT run_id FROM kept_runs)"
+            )
+            stats["rows"] += max(cursor.rowcount, 0)
+        cursor = conn.execute(
+            "DELETE FROM runs WHERE run_id NOT IN (SELECT run_id FROM kept_runs) "
+            "AND (status != 'running' OR started_at < ?)",
+            (time.time() - 86400,),
+        )
+        stats["runs"] = max(cursor.rowcount, 0)
+        oldest = conn.execute(
+            "SELECT MIN(started_at) FROM runs WHERE run_id IN (SELECT run_id FROM kept_runs)"
+        ).fetchone()[0]
+        if oldest is not None:
+            cursor = conn.execute("DELETE FROM candidate_pool WHERE last_seen_at < ?", (oldest,))
+            stats["pool"] = max(cursor.rowcount, 0)
+        conn.execute("DROP TABLE IF EXISTS kept_runs")
+        conn.commit()
+        if stats["rows"] or stats["runs"] or stats["pool"]:
+            page_count = conn.execute("PRAGMA page_count").fetchone()[0] or 0
+            free_pages = conn.execute("PRAGMA freelist_count").fetchone()[0] or 0
+            if page_count and free_pages / page_count >= vacuum_ratio:
+                conn.execute("VACUUM")
+                stats["vacuumed"] = 1
+            try:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            except sqlite3.DatabaseError:
+                pass
+        return stats
+    finally:
+        return_db_connection(db_path, conn)
+
+
 def latest_successful_run(db_path: str) -> dict[str, Any] | None:
     ensure_channel_repository(db_path)
     conn = get_db_connection(db_path)
