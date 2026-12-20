@@ -110,6 +110,7 @@ CONFIG_SCHEMA = {
     "rtmp_max_streams": ConfigRule(kind="integer", minimum=1),
     "min_speed": ConfigRule(kind="float", minimum=0),
     "update_interval": ConfigRule(kind="float", minimum=0, allow_empty=True),
+    "history_keep_runs": ConfigRule(kind="integer", minimum=0),
     "update_time_position": ConfigRule(kind="enum", choices=("top", "bottom")),
     "language": ConfigRule(kind="enum", choices=("zh_CN", "en")),
     "update_mode": ConfigRule(kind="enum", choices=("interval", "time")),
@@ -636,6 +637,13 @@ class ConfigManager:
     @property
     def update_startup(self):
         return self.config.getboolean("Settings", "update_startup", fallback=True)
+
+    @property
+    def history_keep_runs(self):
+        try:
+            return max(0, self.config.getint("Settings", "history_keep_runs", fallback=30))
+        except (ValueError, TypeError):
+            return 30
 
     @property
     def logo_url(self):

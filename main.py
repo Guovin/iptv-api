@@ -2,6 +2,7 @@ import asyncio
 import copy
 import datetime
 import gzip
+import logging
 import os
 import pickle
 import threading
@@ -17,7 +18,7 @@ from updates.epg.tools import write_to_xml, compress_to_gz
 from updates.subscribe import get_channels_by_subscribe_urls
 from utils.aggregator import ResultAggregator
 from utils.channel import channel_alias, get_channel_items, append_total_data, get_speed_test_status, test_speed
-from utils.channel_repository import finish_run, prune_stream_screenshots, start_run
+from utils.channel_repository import finish_run, prune_run_history, prune_stream_screenshots, start_run
 from utils.config import config
 from utils.i18n import t
 from utils.requests.async_tools import check_ipv6_support_async
@@ -834,6 +835,12 @@ class UpdateSource:
                 state_data["message"] = self.run_outcome.get("message")
             write_run_state(state, **state_data)
             finish_run(constants.channel_results_path, run_id, run_status, run_error)
+            try:
+                pruned = prune_run_history(constants.channel_results_path, config.history_keep_runs)
+                if pruned["runs"] or pruned["rows"] or pruned["pool"]:
+                    logging.getLogger(__name__).info("Pruned run history: %s", pruned)
+            except Exception:
+                logging.getLogger(__name__).exception("Failed to prune run history")
             self.reporter.bind_run(None)
 
     # ----------------------------

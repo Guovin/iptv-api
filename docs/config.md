@@ -44,6 +44,7 @@
 | update_interval        | 定时执行更新时间间隔，仅在update_mode = interval时生效，单位小时，设置 0 或空则只运行一次                                                            | 12                                       |
 | update_times           | 定时执行更新时间点，仅在update_mode = time时生效，格式 HH:MM，支持多个时间点逗号分隔                                                               |                                          |
 | update_startup         | 启动时执行更新，用于控制程序启动后是否立即执行一次更新                                                                                          | True                                     |
+| history_keep_runs      | 运行历史保留次数，每次更新后删除更早的候选历史、测速记录和输出快照，避免数据库无限增长；设置 0 则不清理                                                         | 30                                       |
 | time_zone              | 时区，可用于控制定时执行时区或显示更新时间的时区；可选值: Asia/Shanghai 或其它时区编码                                                                  | Asia/Shanghai                            |
 | source_file            | 模板文件路径                                                                                                               | config/demo.txt                          |
 | final_file             | 生成结果文件路径                                                                                                             | output/result.txt                        |
